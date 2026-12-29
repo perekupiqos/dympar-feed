@@ -26,6 +26,7 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
           VK_GROUP_ID: ${{ secrets.VK_GROUP_ID }}
+          OPS_DISPATCH_TOKEN: ${{ secrets.OPS_DISPATCH_TOKEN }}
           DYMPAR_CLOUD: "1"
           DYMPAR_FEED_DIR: ${{ github.workspace }}
         run: |
@@ -48,6 +49,14 @@ jobs:
                 git commit -qm "autopost: $(date -u +%Y-%m-%dT%H:%MZ)"
                 for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD && break; sleep 5; done
               fi
+            fi
+            # Сторис: расписание GitHub в закрытом репозитории срабатывает 1–3 раза за вечер,
+            # поэтому этот (надёжный) цикл в 20:15, 21:15 и 22:15 МСК будит workflow сторис в dympar-smm-ops.
+            hm=$(TZ=Europe/Moscow date +%H%M); slot=""
+            for s in 2015 2115 2215; do [ "$hm" -ge "$s" ] && [ "$hm" -lt $((s+40)) ] && slot=$s; done
+            mark="/tmp/stories_$(TZ=Europe/Moscow date +%F)_$slot"
+            if [ -n "$slot" ] && [ -n "$OPS_DISPATCH_TOKEN" ] && [ ! -f "$mark" ]; then
+              GH_TOKEN="$OPS_DISPATCH_TOKEN" gh workflow run stories -R perekupiqos/dympar-smm-ops && touch "$mark" || echo "сторис: не удалось разбудить ops"
             fi
             sleep 120
           done
